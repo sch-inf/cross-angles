@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Геометрія: Лазерний Тренажер</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+          --color-bg: #020617;
+          --color-parallel: #3b82f6;
+          --color-transversal: #ef4444;
+          --color-success: #10b981;
+          --font-main: 'Inter', sans-serif;
+          --font-mono: 'JetBrains Mono', monospace;
+      }
+      input::-webkit-outer-spin-button,
+      input::-webkit-inner-spin-button {
+          -webkit-appearance: none;
+          margin: 0;
+      }
+      input[type=number] {
+          -moz-appearance: textfield;
+      }
+
+      body {
+          background-color: var(--color-bg);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          min-height: 100vh;
+          margin: 0;
+          font-family: var(--font-main);
+          color: white;
+          overflow: hidden;
+      }
+
+      .bg-viewport {
+          position: fixed;
+          top: 0; left: 0;
+          width: 100vw; height: 100vh;
+          z-index: -2;
+          background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+      }
+
+      .blur-overlay {
+          position: fixed;
+          top: 0; left: 0;
+          width: 100vw; height: 100vh;
+          z-index: -1;
+          pointer-events: none;
+          backdrop-filter: blur(8px);
+          mask-image: radial-gradient(circle at center, transparent 30%, black 80%);
+          -webkit-mask-image: radial-gradient(circle at center, transparent 30%, black 80%);
+      }
+
+      #success-marquee-container {
+          position: fixed;
+          inset: 0;
+          z-index: -1;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 0.6s ease;
+          overflow: hidden;
+      }
+
+      body.success-state #success-marquee-container { opacity: 0.12; }
+
+      .success-banner {
+          font-size: 110px;
+          font-weight: 900;
+          white-space: nowrap;
+          line-height: 1;
+          color: var(--color-success);
+          letter-spacing: -0.02em;
+          display: flex;
+          gap: 2rem;
+          animation: marquee linear infinite;
+          text-transform: uppercase;
+      }
+
+      @keyframes marquee {
+          from { transform: translateX(0); }
+          to { transform: translateX(-50%); }
+      }
+
+      .main-container {
+          position: relative;
+          z-index: 10;
+          width: 100%;
+          max-width: 650px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 2.5rem 1rem;
+          height: 100vh;
+          justify-content: space-between;
+      }
+
+      .glass-card {
+          background: rgba(255, 255, 255, 0.03);
+          backdrop-filter: blur(2px);
+          padding: 0.4rem;
+          border: 1px solid rgba(255, 255, 255, 0.13);
+          border-radius: 1.5rem;
+          width: 100%;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+          transition: border-color 0.4s ease;
+      }
+
+      body.success-state .glass-card { border-color: var(--color-success); }
+
+      .tabs { display: flex; gap: 0.4rem; width: 100%; }
+      .tab-btn {
+          flex: 1;
+          padding: 0.6rem 0.2rem;
+          border-radius: 1.1rem;
+          font-weight: 800;
+          font-size: 0.8rem;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.4rem;
+          transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+          color: #64748b;
+          cursor: pointer;
+          border: none;
+          background: transparent;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+      }
+      .tab-btn.active {
+          background: rgba(255, 255, 255, 0.12);
+          color: white;
+          box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      }
+
+      .answer-input {
+          background: rgba(0, 0, 0, 0.5);
+          border: 2px solid rgba(255, 255, 255, 0.1);
+          border-radius: 0.75rem;
+          padding: 0.6rem;
+          width: 85px;
+          text-align: center;
+          font-family: var(--font-mono);
+          font-weight: 800;
+          font-size: 1.4rem;
+          color: #cbd5e1;
+          outline: none;
+          transition: all 0.2s ease;
+      }
+
+      .answer-input:focus {
+          border-color: var(--color-parallel);
+          box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+          color: white;
+      }
+
+      body.success-state .answer-input { color: var(--color-success); border-color: var(--color-success); }
+
+      .parallel {
+          stroke: var(--color-parallel);
+          stroke-width: 5;
+          stroke-linecap: round;
+          filter: drop-shadow(0 0 10px var(--color-parallel));
+          transition: stroke 0.6s ease;
+      }
+      .transversal {
+          stroke: var(--color-transversal);
+          stroke-width: 4;
+          stroke-linecap: round;
+          filter: drop-shadow(0 0 10px var(--color-transversal));
+          transition: stroke 0.6s ease, opacity 0.6s ease;
+      }
+
+      body.success-state .parallel,
+      body.success-state .transversal {
+          stroke: var(--color-success) !important;
+          filter: drop-shadow(0 0 20px var(--color-success)) !important;
+      }
+
+      .angle-label {
+          font-size: 19px;
+          font-weight: 400;
+          fill: #fca5a5;
+          font-family: var(--font-mono);
+          pointer-events: none;
+          text-anchor: middle;
+          filter: drop-shadow(0 2px 3px rgba(0,0,0,0.8));
+          transition: opacity 0.4s ease;
+      }
+      body.success-state .angle-label { fill: var(--color-success); }
+
+      .lock-circle {
+          fill: var(--color-bg);
+          stroke: rgba(255, 255, 255, 0.15);
+          stroke-width: 3;
+          stroke-dasharray: 8 4;
+          transition: stroke-dasharray 0.4s, opacity 0.6s, r 0.4s, filter 0.6s;
+      }
+
+      .target-lock.has-labels .lock-circle {
+          stroke-dasharray: 0 0 ;
+          stroke-width: 3;
+      }
+      .target-lock.has-labels.target-lock-red .lock-circle {
+          stroke: var(--color-transversal);
+          filter: drop-shadow(0 0 8px var(--color-transversal));
+      }
+      .target-lock.has-labels:not(.target-lock-red) .lock-circle {
+          stroke: var(--color-parallel);
+          filter: drop-shadow(0 0 8px var(--color-parallel));
+      }
+
+      .target-lock:not(.has-labels) .lock-circle {
+          stroke: var(--color-parallel);
+          filter: drop-shadow(0 0 8px var(--color-parallel));
+      }
+
+      body.success-state .lock-circle {
+          stroke: var(--color-success) !important;
+          stroke-dasharray: none !important;
+          r: 18 !important;
+          filter: drop-shadow(0 0 15px var(--color-success)) !important;
+      }
+
+      #nextMissionBtn {
+          background: var(--color-success);
+          color: white;
+          font-weight: 900;
+          font-size: 1.1rem;
+          padding: 1.25rem 2.5rem;
+          border-radius: 1.25rem;
+          text-transform: uppercase;
+          letter-spacing: 0.1em;
+          box-shadow: 0 10px 25px rgba(16, 185, 129, 0.4);
+          transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+          cursor: pointer;
+          border: none;
+      }
+    </style>
+  </head>
+  <body id="game-body">
+    <div class="bg-viewport" id="svg-container"></div>
+    <div class="blur-overlay"></div>
+    <div id="success-marquee-container"></div>
+
+    <div
+      class="fixed top-6 right-6 z-50 px-5 py-2.5 rounded-2xl text-emerald-400 font-mono font-black text-2xl flex items-center gap-3 border border-white/10 shadow-2xl backdrop-blur-xl bg-slate-900/60 pointer-events-none"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        class="w-6 h-6"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 6v6l4 2" />
+      </svg>
+      <span id="timer-display">00:00</span>
+    </div>
+
+    <div
+      class="fixed top-1/2 -translate-y-1/2 right-6 z-50 flex flex-col gap-4 pointer-events-none hidden sm:flex"
+    >
+      <div class="glass-card flex flex-col items-center p-3 gap-4">
+        <div class="flex flex-col items-center gap-1">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            class="w-6 h-6 text-indigo-400"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="6" />
+          </svg>
+          <span id="stat-basic" class="text-lg">0</span>
+        </div>
+        <div class="flex flex-col items-center gap-1">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            class="w-6 h-6 text-indigo-400"
+          >
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+          <span id="stat-algebra" class="text-lg">0</span>
+        </div>
+        <div class="flex flex-col items-center gap-1">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            class="w-6 h-6 text-indigo-400"
+          >
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
+          <span id="stat-expert" class="text-lg">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-container">
+      <div class="w-full text-center">
+        <h1
+          class="text-3xl md:text-4xl font-black text-white tracking-tighter uppercase mb-2 drop-shadow-lg"
+        >
+          Лазерний тренажер
+        </h1>
+        <p
+          class="font-bold text-white/40 uppercase text-xs tracking-[0.3em] mb-6"
+        >
+          Паралельні прямі / Кути та січні
+        </p>
+
+        <div class="glass-card tabs">
+          <button class="tab-btn active" data-mode="basic">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              class="w-6 h-6 text-indigo-400"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <circle cx="12" cy="12" r="6" />
+            </svg>
+            Основи
+          </button>
+          <button class="tab-btn" data-mode="algebra">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              class="w-6 h-6 text-indigo-400"
+            >
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+            Алгебра
+          </button>
+          <button class="tab-btn" data-mode="expert">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              class="w-6 h-6 text-indigo-400"
+            >
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg
+            >Експерт
+          </button>
+        </div>
+      </div>
+
+      <div class="w-full">
+        <div
+          class="glass-card relative overflow-hidden flex flex-col justify-center gap-4 p-6 min-h-[160px]"
+        >
+          <div
+            id="task-desc"
+            class="text-center text-slate-200 text-base md:text-lg px-4 leading-snug"
+          ></div>
+          <div
+            id="answer-box"
+            class="flex flex-row flex-wrap justify-center items-center gap-x-8 gap-y-4"
+          ></div>
+
+          <div
+            id="next-mission-overlay"
+            class="absolute inset-0 bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center opacity-0 pointer-events-none transition-all duration-500 z-20"
+          >
+            <button id="nextMissionBtn">Наступна місія</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+              const AudioContext = window.AudioContext || window.webkitAudioContext;
+              const audioCtx = new AudioContext();
+              let ambientStarted = false;
+
+              function initAudio() {
+                  if (audioCtx.state === 'suspended') audioCtx.resume();
+                  if (!ambientStarted) { startAmbient(); ambientStarted = true; }
+              }
+
+              function playClick() {
+                  if (audioCtx.state === 'suspended') return;
+                  const osc = audioCtx.createOscillator();
+                  const gain = audioCtx.createGain();
+                  osc.frequency.setValueAtTime(500, audioCtx.currentTime);
+                  osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+                  gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+                  osc.connect(gain); gain.connect(audioCtx.destination);
+                  osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+              }
+
+              function playInput() {
+                  if (audioCtx.state === 'suspended') return;
+                  const osc = audioCtx.createOscillator();
+                  const gain = audioCtx.createGain();
+                  osc.type = 'square';
+                  osc.frequency.setValueAtTime(280, audioCtx.currentTime);
+                  gain.gain.setValueAtTime(0.008, audioCtx.currentTime);
+                  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+                  osc.connect(gain); gain.connect(audioCtx.destination);
+                  osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+              }
+
+              function playSuccess() {
+                  if (audioCtx.state === 'suspended') return;
+                  const notes = [523.25, 659.25, 783.99, 1046.50];
+                  notes.forEach((freq, i) => {
+                      const osc = audioCtx.createOscillator();
+                      const gain = audioCtx.createGain();
+                      osc.frequency.value = freq;
+                      gain.gain.setValueAtTime(0, audioCtx.currentTime + i * 0.1);
+                      gain.gain.linearRampToValueAtTime(0.05, audioCtx.currentTime + i * 0.1 + 0.05);
+                      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.1 + 0.8);
+                      osc.connect(gain); gain.connect(audioCtx.destination);
+                      osc.start(audioCtx.currentTime + i * 0.1); osc.stop(audioCtx.currentTime + i * 0.1 + 0.8);
+                  });
+              }
+
+              function startAmbient() {
+                  const osc = audioCtx.createOscillator();
+                  const gain = audioCtx.createGain();
+                  osc.frequency.value = 100;
+                  gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                  gain.gain.linearRampToValueAtTime(0.05, audioCtx.currentTime + 4);
+                  osc.connect(gain); gain.connect(audioCtx.destination);
+                  osc.start();
+              }
+
+              document.body.addEventListener('click', initAudio, { once: true });
+
+              let CX = window.innerWidth / 2;
+              let CY = window.innerHeight / 2;
+              const LASER_SPEED = 0.08;
+              const OPACITY_SPEED = 0.035;
+              const PRECISION = 0.01;
+              const OUTER_LIMIT = 280;
+
+              const container = document.getElementById('svg-container');
+              const taskDesc = document.getElementById('task-desc');
+              const answerBox = document.getElementById('answer-box');
+              const gameBody = document.getElementById('game-body');
+              const tabBtns = document.querySelectorAll('.tab-btn');
+              const marqueeContainer = document.getElementById('success-marquee-container');
+              const overlay = document.getElementById('next-mission-overlay');
+
+              let animationId = null;
+              let isRunning = false;
+              let currentMode = 'basic';
+              let animPhase = 'idle';
+
+              const state = {
+                  tA1: 90, tA2: 40, pA: 150, d: 150,
+                  markersOpacity: 1,
+                  labelsOpacity: 1,
+                  t2Opacity: 0,
+                  target: { tA1: 90, tA2: 40, pA: 150, d: 150, t2Visible: false },
+                  taskData: { markers: {m1:{}, m2:{}, m3:{}, m4:{}, mTrans:{}}, desc: '', solutions: [] },
+                  isSolved: false,
+                  stats: { basic: 0, algebra: 0, expert: 0 }
+              };
+
+              tabBtns.forEach(btn => {
+                  btn.onclick = () => {
+                      if (isRunning) return;
+                      playClick();
+                      tabBtns.forEach(b => b.classList.remove('active'));
+                      btn.classList.add('active');
+                      currentMode = btn.dataset.mode;
+                      triggerGeneration();
+                  };
+              });
+
+              document.getElementById('nextMissionBtn').onclick = triggerGeneration;
+
+              function initMarquee() {
+                  marqueeContainer.innerHTML = '';
+                  for (let i = 0; i < 6; i++) {
+                      const banner = document.createElement('div');
+                      banner.className = 'success-banner';
+                      banner.innerHTML = '• Mission Accomplished '.repeat(5);
+                      banner.style.animationDirection = i % 2 === 0 ? 'normal' : 'reverse';
+                      banner.style.animationDuration = `${15 + i * 3}s`;
+                      marqueeContainer.appendChild(banner);
+                  }
+              }
+
+              function createTargetMarker(id, isRed = false) {
+                  let labels = '';
+                  for (let j = 1; j <= 4; j++) labels += `<text id="${id}-a${j}" class="angle-label"></text>`;
+                  return `
+                      <g id="${id}" class="target-lock ${isRed ? 'target-lock-red' : ''}" style="opacity: 0;">
+                          <circle class="lock-circle" r="18" />
+                          ${labels}
+                      </g>`;
+              }
+
+              function initDOM() {
+                  container.innerHTML = `<svg width="100%" height="100%">
+                      <line class="parallel" id="p1" /><line class="parallel" id="p2" />
+                      <line class="transversal" id="t1" /><line class="transversal" id="t2" />
+                      ${createTargetMarker('m1')} ${createTargetMarker('m2')}
+                      ${createTargetMarker('m3')} ${createTargetMarker('m4')}
+                      ${createTargetMarker('mTrans', true)}
+                  </svg>`;
+                  initMarquee();
+              }
+
+              function getIntersectionValues(ang1, ang2) {
+                  let a1 = ang1 % 180; if (a1 < 0) a1 += 180;
+                  let a2 = ang2 % 180; if (a2 < 0) a2 += 180;
+                  const rays = [a1, a2, a1 + 180, a2 + 180].sort((x, y) => x - y);
+                  return [Math.round(rays[1]-rays[0]), Math.round(rays[2]-rays[1]), Math.round(rays[3]-rays[2]), Math.round(360+rays[0]-rays[3])];
+              }
+
+              function updateAngleLabels(markerId, ang1, ang2, visibilityConfig) {
+                  let a1 = ang1 % 180; a1 += a1 < 0 ? 180 : 0;
+                  let a2 = ang2 % 180; a2 += a2 < 0 ? 180 : 0;
+                  const rays = [a1, a2, a1 + 180, a2 + 180].sort((x, y) => x - y);
+                  const dist = 60;
+
+                  const elGroup = document.getElementById(markerId);
+                  if (!elGroup) return;
+
+                  const hasLabels = visibilityConfig && Object.keys(visibilityConfig).length > 0;
+                  if (hasLabels) {
+                      elGroup.classList.add('has-labels');
+                  } else {
+                      elGroup.classList.remove('has-labels');
+                  }
+
+                  for (let j = 0; j < 4; j++) {
+                      const el = document.getElementById(`${markerId}-a${j+1}`);
+                      if (!el) continue;
+                      const config = visibilityConfig?.[j];
+                      if (!config) { el.textContent = ""; continue; }
+                      let start = rays[j], end = (j === 3) ? rays[0] + 360 : rays[j + 1];
+                      const mid = (start + end) / 2 * Math.PI / 180;
+                      const val = Math.round(end - start);
+                      el.textContent = config.status === 'known' ? `${config.letter}: ${val}°` : `${config.letter}: ?`;
+                      el.setAttribute('x', Math.cos(mid) * dist);
+                      el.setAttribute('y', -Math.sin(mid) * dist + 6);
+                      el.style.opacity = state.labelsOpacity;
+                  }
+              }
+
+              function setMarkerPos(elId, pt, a1, a2, visibilityConfig, shouldBeVisible) {
+                  const el = document.getElementById(elId);
+                  if (!el) return;
+                  if (!pt || isNaN(pt.x) || !shouldBeVisible) { el.style.opacity = "0"; return; }
+                  el.setAttribute('transform', `translate(${pt.x}, ${pt.y})`);
+                  if (['m3', 'm4', 'mTrans'].includes(elId)) {
+                      el.style.opacity = Math.min(state.markersOpacity, state.t2Opacity);
+                  } else {
+                      el.style.opacity = state.markersOpacity;
+                  }
+                  updateAngleLabels(elId, a1, a2, visibilityConfig);
+              }
+
+              function generateTaskData(mode, params) {
+                  const data = { markers: {m1:{}, m2:{}, m3:{}, m4:{}, mTrans:{}}, desc: '', solutions: [] };
+
+                  const vP1 = getIntersectionValues(params.tA1, params.pA);
+                  const vP2 = getIntersectionValues(params.tA2, params.pA);
+                  const vT = getIntersectionValues(params.tA1, params.tA2);
+
+                  const getAngleVal = (mKey, idx) => {
+                      if (mKey === 'm1' || mKey === 'm2') return vP1[idx];
+                      if (mKey === 'm3' || mKey === 'm4') return vP2[idx];
+                      return vT[idx];
+                  };
+
+                  // Логіка вибору кутів (без літер поки що)
+                  if (mode === 'basic') {
+                      data.markers.m1[Math.floor(Math.random() * 4)] = { status: 'known' };
+                      data.markers.m2[Math.floor(Math.random() * 4)] = { status: 'unknown' };
+                      data.desc = `<span class="text-white font-medium">Знайдіть невідомий кут.</span>`;
+                  }
+                  else if (mode === 'algebra') {
+                      let idx1 = Math.floor(Math.random() * 4);
+                      let conditionType = Math.random() > 0.5 ? 'sum' : 'diff';
+                      let candidates = [];
+                      for (let i = 0; i < 4; i++) {
+                          const s = vP1[idx1] + vP1[i];
+                          const d = Math.abs(vP1[idx1] - vP1[i]);
+                          if (conditionType === 'sum' && s !== 180 && s !== 360) candidates.push(i);
+                          if (conditionType === 'diff' && d !== 0 && d !== 180) candidates.push(i);
+                      }
+
+                      if (candidates.length > 0 && Math.random() > 0.3) {
+                          const idx2 = candidates[Math.floor(Math.random() * candidates.length)];
+                          data.markers.m1[idx1] = { status: 'unknown' };
+                          data.markers.m2[idx2] = { status: 'unknown' };
+                          const resVal = conditionType === 'sum' ? (vP1[idx1] + vP1[idx2]) : Math.abs(vP1[idx1] - vP1[idx2]);
+                          data.desc = `<span class="text-white">${conditionType==='sum'?'Сума':'Різниця'} двох кутів дорівнює <b class="text-indigo-400">${resVal}°</b>.</span>`;
+                      } else {
+                          const i1 = Math.floor(Math.random() * 4), i2 = (i1+1)%4, i3 = Math.floor(Math.random() * 4);
+                          const total = vP1[i1] + vP1[i2] + vP1[i3];
+                          data.markers.m1[i1] = { status: 'unknown' };
+                          data.markers.m1[i2] = { status: 'unknown' };
+                          data.markers.m2[i3] = { status: 'unknown' };
+                          data.desc = `<span class="text-white">Сума трьох позначених кутів: <b class="text-indigo-400">${total}°</b>.</span>`;
+                      }
+                  }
+                  else if (mode === 'expert') {
+                      const s1Nodes = ['m1', 'm2', 'mTrans'];
+                      const k1 = s1Nodes[Math.floor(Math.random() * s1Nodes.length)];
+                      data.markers[k1][Math.floor(Math.random() * 4)] = { status: 'known' };
+
+                      const s2Nodes = ['m3', 'm4', 'mTrans'].filter(n => n !== k1);
+                      const k2 = s2Nodes[Math.floor(Math.random() * s2Nodes.length)];
+                      data.markers[k2][Math.floor(Math.random() * 4)] = { status: 'known' };
+
+                      const peripheralKnowns = [k1, k2].filter(n => n !== 'mTrans');
+                      if (peripheralKnowns.length > 0) {
+                          const srcNode = peripheralKnowns[Math.floor(Math.random() * peripheralKnowns.length)];
+                          const srcIdx = parseInt(Object.keys(data.markers[srcNode])[0]);
+                          const vertIdx = (srcIdx + 2) % 4;
+                          if (!data.markers[srcNode][vertIdx]) {
+                              data.markers[srcNode][vertIdx] = { status: 'unknown' };
+                          }
+                      }
+
+                      let cIdx = -1;
+                      for (let i = 0; i < 4; i++) { if (!data.markers.mTrans[i]) { cIdx = i; break; } }
+                      if (cIdx !== -1) {
+                          data.markers.mTrans[cIdx] = { status: 'unknown' };
+                      }
+
+                      const allNodes = ['m1', 'm2', 'm3', 'm4', 'mTrans'];
+                      const untouched = allNodes.filter(n => Object.keys(data.markers[n]).length === 0);
+                      if (untouched.length > 0) {
+                          const uNode = untouched[Math.floor(Math.random() * untouched.length)];
+                          data.markers[uNode][Math.floor(Math.random() * 4)] = { status: 'unknown' };
+                      }
+                      data.desc = `<span class="text-white font-medium">Знайдіть всі невідомі кути.</span>`;
+                  }
+
+            // --- ФІНАЛЬНИЙ РОЗПОДІЛ ЛІТЕР (За відстанню від центру) ---
+
+      // 1. Збираємо обрані кути та обчислюємо їхню позицію у просторі
+      const activeAngles = [];
+      const toRad = (deg) => deg * Math.PI / 180;
+
+      Object.keys(data.markers).forEach(nodeKey => {
+          Object.entries(data.markers[nodeKey]).forEach(([angleIdx, config]) => {
+              const idx = parseInt(angleIdx);
+
+              // Визначаємо координати вузла
+              let nodePos;
+              if (nodeKey === 'm1') {
+                  nodePos = { x: CX + Math.cos(toRad(params.tA1)) * params.d, y: CY - Math.sin(toRad(params.tA1)) * params.d };
+              } else if (nodeKey === 'm2') {
+                  nodePos = { x: CX - Math.cos(toRad(params.tA1)) * params.d, y: CY + Math.sin(toRad(params.tA1)) * params.d };
+              } else if (nodeKey === 'm3' || nodeKey === 'm4') {
+                  // Для m3/m4 використовуємо перетин p1/p2 з t2
+                  const dSign = (nodeKey === 'm3' ? 1 : -1);
+                  const refX = CX + dSign * Math.cos(toRad(params.tA1)) * params.d;
+                  const refY = CY - dSign * Math.sin(toRad(params.tA1)) * params.d;
+                  nodePos = getIntersection(refX, refY, params.pA, CX, CY, params.tA2);
+              } else {
+                  nodePos = { x: CX, y: CY }; // mTrans
+              }
+
+              if (!nodePos) return;
+
+              // Визначаємо бісектрису кута, щоб знайти "точку напису"
+              const ang1 = (nodeKey === 'mTrans' || nodeKey === 'm3' || nodeKey === 'm4') ? params.tA2 : params.tA1;
+              const ang2 = params.pA;
+              const rays = [ang1 % 180, ang2 % 180, (ang1 % 180) + 180, (ang2 % 180) + 180].sort((x, y) => x - y);
+
+              let start = rays[idx], end = (idx === 3) ? rays[0] + 360 : rays[idx + 1];
+              const midRad = toRad((start + end) / 2);
+
+              // Позиція напису (приблизно 60px від вузла)
+              const labelX = nodePos.x + Math.cos(midRad) * 60;
+              const labelY = nodePos.y - Math.sin(midRad) * 60;
+
+              // Обчислюємо квадрат відстані до центру CX, CY (так швидше, ніж через sqrt)
+              const distSq = Math.pow(labelX - CX, 2) + Math.pow(labelY - CY, 2);
+
+              activeAngles.push({ nodeKey, angleIdx: idx, config, distSq });
+          });
+      });
+
+      // 2. Сортуємо за групами
+      // Для паралельних ліній m1-m4: ті, що далі від центру — зовнішні.
+      // Оскільки відстані можуть бути різними (m1 vs mTrans), ми просто відсортуємо весь масив за спаданням відстані.
+      activeAngles.sort((a, b) => b.distSq - a.distSq);
+
+      // 3. Призначаємо літери A, B, C... за порядком від найвіддаленішого до найближчого
+      const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      data.solutions = [];
+
+      activeAngles.forEach((item, index) => {
+          const letter = alphabet[index % alphabet.length];
+          item.config.letter = letter;
+          if (item.config.status === 'unknown') {
+              // Отримуємо значення кута (використовуйте вашу функцію getAngleVal)
+              const val = getAngleVal(item.nodeKey, item.angleIdx);
+              data.solutions.push({ letter, val });
+          }
+      });
+                  return data;
+              }
+
+              function createInputFields(solutions) {
+                  answerBox.innerHTML = '';
+                  solutions.forEach((sol) => {
+                      const wrap = document.createElement('div');
+                      wrap.className = 'flex flex-col items-center gap-1';
+                      wrap.innerHTML = `<span class="text-[11px] font-black text-slate-500 uppercase tracking-widest">${sol.letter}</span>`;
+                      const input = document.createElement('input');
+                      input.type = 'number'; input.className = 'answer-input';
+                      input.oninput = () => { playInput(); checkAnswers(); };
+                      wrap.appendChild(input);
+                      answerBox.appendChild(wrap);
+                  });
+              }
+
+              function checkAnswers() {
+                  const inputs = document.querySelectorAll('.answer-input');
+                  let correct = true;
+                  inputs.forEach((input, i) => {
+                      if (parseInt(input.value) !== state.taskData.solutions[i].val) correct = false;
+                  });
+                  if (correct && inputs.length > 0 && !state.isSolved) {
+                      state.isSolved = true;
+                      gameBody.classList.add('success-state');
+                      overlay.classList.replace('opacity-0', 'opacity-100');
+                      overlay.classList.replace('pointer-events-none', 'pointer-events-auto');
+                      state.stats[currentMode]++;
+                      const statEl = document.getElementById(`stat-${currentMode}`);
+                      if (statEl) statEl.innerText = state.stats[currentMode];
+                      playSuccess();
+                  }
+              }
+
+              function updateSVG() {
+                  const toRad = (deg) => deg * Math.PI / 180;
+                  const t1 = document.getElementById('t1'), t2 = document.getElementById('t2'), p1 = document.getElementById('p1'), p2 = document.getElementById('p2');
+                  if (!t1 || !t2 || !p1 || !p2) return;
+                  const LEN = 3000;
+                  const tR1 = toRad(state.tA1), tR2 = toRad(state.tA2), pRad = toRad(state.pA);
+                  t1.setAttribute('x1', CX - LEN * Math.cos(tR1)); t1.setAttribute('y1', CY + LEN * Math.sin(tR1));
+                  t1.setAttribute('x2', CX + LEN * Math.cos(tR1)); t1.setAttribute('y2', CY - LEN * Math.sin(tR1));
+                  t2.setAttribute('x1', CX - LEN * Math.cos(tR2)); t2.setAttribute('y1', CY + LEN * Math.sin(tR2));
+                  t2.setAttribute('x2', CX + LEN * Math.cos(tR2)); t2.setAttribute('y2', CY - LEN * Math.sin(tR2));
+                  t2.style.opacity = state.t2Opacity;
+                  const dx = Math.cos(tR1) * state.d, dy = -Math.sin(tR1) * state.d;
+                  const c1x = CX + dx, c1y = CY + dy, c2x = CX - dx, c2y = CY - dy;
+                  p1.setAttribute('x1', c1x - LEN * Math.cos(pRad)); p1.setAttribute('y1', c1y + LEN * Math.sin(pRad));
+                  p1.setAttribute('x2', c1x + LEN * Math.cos(pRad)); p1.setAttribute('y2', c1y - LEN * Math.sin(pRad));
+                  p2.setAttribute('x1', c2x - LEN * Math.cos(pRad)); p2.setAttribute('y1', c2y + LEN * Math.sin(pRad));
+                  p2.setAttribute('x2', c2x + LEN * Math.cos(pRad)); p2.setAttribute('y2', c2y - LEN * Math.sin(pRad));
+
+                  const m = state.taskData.markers;
+                  setMarkerPos('m1', {x: c1x, y: c1y}, state.tA1, state.pA, m.m1, true);
+                  setMarkerPos('m2', {x: c2x, y: c2y}, state.tA1, state.pA, m.m2, true);
+                  setMarkerPos('m3', getIntersection(c1x, c1y, state.pA, CX, CY, state.tA2), state.tA2, state.pA, m.m3, true);
+                  setMarkerPos('m4', getIntersection(c2x, c2y, state.pA, CX, CY, state.tA2), state.tA2, state.pA, m.m4, true);
+                  setMarkerPos('mTrans', {x: CX, y: CY}, state.tA1, state.tA2, m.mTrans, true);
+
+                  if (taskDesc) taskDesc.innerHTML = state.taskData.desc;
+              }
+
+              function getIntersection(x1, y1, a1, x2, y2, a2) {
+                  const r1 = a1*Math.PI/180, r2 = a2*Math.PI/180;
+                  const det = Math.cos(r1)*(-Math.sin(r2)) - (-Math.sin(r1))*Math.cos(r2);
+                  if (Math.abs(det) < 0.001) return null;
+                  const t = ((x2-x1)*(-Math.sin(r2)) - (y2-y1)*Math.cos(r2))/det;
+                  return { x: x1+t*Math.cos(r1), y: y1+t*(-Math.sin(r1)) };
+              }
+
+              function laserLoop() {
+                  let stillAnimating = false;
+                  if (animPhase === 'fadingOut') {
+                      state.labelsOpacity -= OPACITY_SPEED * 1.5;
+                      if (state.labelsOpacity <= 0) { state.labelsOpacity = 0; animPhase = 'moving'; }
+                      stillAnimating = true;
+                  } else if (animPhase === 'moving') {
+                      state.tA1 += (state.target.tA1 - state.tA1) * LASER_SPEED;
+                      state.tA2 += (state.target.tA2 - state.tA2) * LASER_SPEED;
+                      state.pA += (state.target.pA - state.pA) * LASER_SPEED;
+                      state.d += (state.target.d - state.d) * LASER_SPEED;
+                      if (state.target.t2Visible) {
+                          state.t2Opacity += OPACITY_SPEED; if (state.t2Opacity > 1) state.t2Opacity = 1;
+                      } else {
+                          state.t2Opacity -= OPACITY_SPEED; if (state.t2Opacity < 0) state.t2Opacity = 0;
+                      }
+                      const diff = Math.max(Math.abs(state.target.tA1-state.tA1), Math.abs(state.target.pA-state.pA), Math.abs(state.target.d-state.d));
+                      if (diff < PRECISION * 10) {
+                          state.taskData = state.pendingData;
+                          createInputFields(state.taskData.solutions);
+                          animPhase = 'fadingIn';
+                      }
+                      stillAnimating = true;
+                  } else if (animPhase === 'fadingIn') {
+                      state.labelsOpacity += OPACITY_SPEED;
+                      if (state.labelsOpacity >= 1) { state.labelsOpacity = 1; animPhase = 'idle'; isRunning = false; }
+                      stillAnimating = true;
+                  }
+                  updateSVG();
+                  if (stillAnimating) animationId = requestAnimationFrame(laserLoop);
+              }
+
+              function triggerGeneration() {
+                  if (isRunning) return;
+                  isRunning = true;
+                  state.isSolved = false;
+                  gameBody.classList.remove('success-state');
+                  overlay.classList.replace('opacity-100', 'opacity-0');
+                  overlay.classList.replace('pointer-events-auto', 'pointer-events-none');
+
+                  const r = 0.7 * OUTER_LIMIT + Math.random() * (0.3 * OUTER_LIMIT);
+                  const triangleAngle = 45 + Math.floor(Math.random() * 55);
+                  const startAngle = Math.floor(Math.random() * 360);
+                  const toRad = (d) => d * Math.PI / 180;
+                  const toDeg = (rad) => Math.round(rad * 180 / Math.PI);
+                  const v2x = Math.cos(toRad(startAngle)) * r, v2y = Math.sin(toRad(startAngle)) * r;
+                  const v3x = Math.cos(toRad(startAngle + triangleAngle)) * r, v3y = Math.sin(toRad(startAngle + triangleAngle)) * r;
+                  let t1 = (360 - toDeg(Math.atan2(v2y, v2x))) % 180, t2 = (360 - toDeg(Math.atan2(v3y, v3x))) % 180, p = (360 - toDeg(Math.atan2(v3y - v2y, v3x - v2x))) % 180;
+                  const d1 = Math.abs(t1 - p) % 180, d2 = Math.abs(t2 - p) % 180;
+                  if (d1 < 25 || d1 > 155 || d2 < 25 || d2 > 155 || Math.abs(t1 - t2) < 25) { isRunning = false; return triggerGeneration(); }
+
+                  state.target = { tA1: t1, tA2: t2, pA: p, d: r, t2Visible: (currentMode === 'expert') };
+                  state.pendingData = generateTaskData(currentMode, state.target);
+                  animPhase = 'fadingOut';
+                  if (animationId) cancelAnimationFrame(animationId);
+                  laserLoop();
+              }
+
+              window.onload = () => {
+                  initDOM(); triggerGeneration();
+                  setInterval(() => {
+                      const d = document.getElementById('timer-display');
+                      if (!d) return;
+                      let [m, s] = d.innerText.split(':').map(Number);
+                      s++; if (s === 60) { s = 0; m++; }
+                      d.innerText = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+                  }, 1000);
+              };
+              window.onresize = () => { CX = window.innerWidth/2; CY = window.innerHeight/2; updateSVG(); };
+    </script>
+  </body>
+</html>
